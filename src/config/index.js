@@ -11,8 +11,7 @@ const config = {
   },
   supabase: {
     url: process.env.SUPABASE_URL || '',
-    anonKey: process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || '',
-    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+    publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || '',
   },
   jwt: {
     secret: process.env.JWT_SECRET || 'gram_mitra_jwt_secret_key',

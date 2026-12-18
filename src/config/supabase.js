@@ -48,47 +48,21 @@ try {
   supabaseUrl = '';
 }
 
-const supabaseAnonKey = sanitizeEnv(config.supabase.anonKey);
-const supabaseServiceKey = sanitizeEnv(config.supabase.serviceRoleKey);
-
-// Prefer service role key on the backend for administrative operations, fallback to anon key
-const defaultKey = supabaseServiceKey || supabaseAnonKey;
+const supabasePublishableKey = sanitizeEnv(config.supabase.publishableKey);
 
 let supabase = null;
-let supabaseAdmin = null;
-let supabaseAnon = null;
 
-if (supabaseUrl && defaultKey && defaultKey !== 'your_supabase_anon_key' && defaultKey !== 'your_supabase_service_role_key') {
+if (supabaseUrl && supabasePublishableKey && supabasePublishableKey !== 'your_supabase_publishable_key' && supabasePublishableKey !== 'your_supabase_anon_key') {
   try {
-    supabase = createClient(supabaseUrl, defaultKey, {
+    supabase = createClient(supabaseUrl, supabasePublishableKey, {
       auth: {
         persistSession: false,
         autoRefreshToken: false,
       },
     });
-
-    if (supabaseServiceKey && supabaseServiceKey !== 'your_supabase_service_role_key') {
-      supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-        },
-      });
-    }
-
-    if (supabaseAnonKey && supabaseAnonKey !== 'your_supabase_anon_key') {
-      supabaseAnon = createClient(supabaseUrl, supabaseAnonKey, {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-        },
-      });
-    }
   } catch (err) {
     logger.warn('Could not initialize Supabase client:', err.message);
     supabase = null;
-    supabaseAdmin = null;
-    supabaseAnon = null;
   }
 }
 
@@ -100,11 +74,11 @@ const isSupabaseConfigured = Boolean(supabase !== null);
  * Allows executing queries with the logged-in user's RLS context
  */
 const createScopedClient = (accessToken) => {
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error('Supabase URL or Anon Key is missing');
+  if (!supabaseUrl || !supabasePublishableKey) {
+    throw new Error('Supabase URL or Publishable Key is missing');
   }
 
-  return createClient(supabaseUrl, supabaseAnonKey, {
+  return createClient(supabaseUrl, supabasePublishableKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
@@ -192,8 +166,8 @@ const testConnection = async () => {
 
 module.exports = {
   supabase,
-  supabaseAdmin: supabaseAdmin || supabase,
-  supabaseAnon: supabaseAnon || supabase,
+  supabaseAdmin: supabase,
+  supabaseAnon: supabase,
   createScopedClient,
   testConnection,
   isSupabaseConfigured,
