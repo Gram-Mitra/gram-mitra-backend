@@ -26,7 +26,7 @@ const getSchemes = async (req, res, next) => {
  */
 const getSchemesCatalog = async (req, res, next) => {
   try {
-    const catalog = schemeService.getRuralSchemesCatalog();
+    const catalog = await schemeService.getRuralSchemesCatalog(req.query);
     return sendSuccess(res, catalog, 'Rural government schemes catalog fetched successfully', 200);
   } catch (error) {
     next(error);

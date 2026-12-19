@@ -28,6 +28,13 @@ const config = {
     assistantId: process.env.VAPI_ASSISTANT_ID || '',
     serverSecret: process.env.VAPI_SERVER_SECRET || '',
   },
+  huggingFace: {
+    token: process.env.HF_TOKEN || '',
+    schemesDatasetUrl:
+      process.env.HF_SCHEMES_DATASET_URL ||
+      'https://datasets-server.huggingface.co/rows?dataset=Sumna%2Findian-government-schemes-2025&config=default&split=train',
+    cacheTtlMs: parseInt(process.env.HF_CACHE_TTL_MS, 10) || 10 * 60 * 1000,
+  },
 };
 
 module.exports = config;
