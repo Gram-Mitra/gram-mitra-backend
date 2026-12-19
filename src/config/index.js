@@ -11,8 +11,7 @@ const config = {
   },
   supabase: {
     url: process.env.SUPABASE_URL || '',
-    anonKey: process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || '',
-    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+    publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || '',
   },
   jwt: {
     secret: process.env.JWT_SECRET || 'gram_mitra_jwt_secret_key',
@@ -28,6 +27,13 @@ const config = {
     publicKey: process.env.VAPI_PUBLIC_KEY || '',
     assistantId: process.env.VAPI_ASSISTANT_ID || '',
     serverSecret: process.env.VAPI_SERVER_SECRET || '',
+  },
+  huggingFace: {
+    token: process.env.HF_TOKEN || '',
+    schemesDatasetUrl:
+      process.env.HF_SCHEMES_DATASET_URL ||
+      'https://datasets-server.huggingface.co/rows?dataset=Sumna%2Findian-government-schemes-2025&config=default&split=train',
+    cacheTtlMs: parseInt(process.env.HF_CACHE_TTL_MS, 10) || 10 * 60 * 1000,
   },
 };
 
