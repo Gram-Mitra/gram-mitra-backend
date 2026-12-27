@@ -1,4 +1,5 @@
 const { createScopedClient, TABLES } = require('../config/supabase');
+const plantLifecycleService = require('./plant_lifecycle.service');
 
 const VALID_GROWING_METHODS = ['Pot', 'Grow Bag', 'Container'];
 const VALID_LOCATION_TYPES = ['Indoor', 'Balcony', 'Outdoor'];
@@ -73,11 +74,14 @@ const registerPlant = async (userId, token, payload) => {
     throw err;
   }
 
+  const supported = plantLifecycleService.isCorianderMatch(data.crop_name, data.scientific_name);
+
   return {
     ...data,
-    lifecycle_supported: false,
-    lifecycle_notice:
-      'Smart lifecycle monitoring is not yet supported for this plant. Botanical identity saved.',
+    lifecycle_supported: supported,
+    lifecycle_notice: supported
+      ? 'Smart lifecycle calendar generated for this crop.'
+      : 'Smart lifecycle monitoring is not yet supported for this plant. Botanical identity saved.',
   };
 };
 
@@ -100,7 +104,7 @@ const getFarmerPlants = async (userId, token) => {
 
   return (data || []).map((row) => ({
     ...row,
-    lifecycle_supported: false,
+    lifecycle_supported: plantLifecycleService.isCorianderMatch(row.crop_name, row.scientific_name),
   }));
 };
 
@@ -125,7 +129,7 @@ const getPlantById = async (userId, token, plantId) => {
 
   return {
     ...data,
-    lifecycle_supported: false,
+    lifecycle_supported: plantLifecycleService.isCorianderMatch(data.crop_name, data.scientific_name),
   };
 };
 

@@ -105,6 +105,7 @@ const TABLES = {
   NGOS: 'ngos',
   MYTHS: 'myths',
   FARMER_CROPS: 'farmer_crops',
+  CROP_LIFECYCLE_TEMPLATES: 'crop_lifecycle_templates',
 };
 
 /**

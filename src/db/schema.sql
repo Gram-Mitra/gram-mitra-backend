@@ -283,3 +283,140 @@ DROP POLICY IF EXISTS "Users can delete their own registered plants" ON public.f
 CREATE POLICY "Users can delete their own registered plants"
   ON public.farmer_crops FOR DELETE
   USING (auth.uid() = user_id);
+
+
+
+-- ==========================================
+-- Crop Lifecycle Templates (Verified Agronomic Data)
+-- ==========================================
+CREATE TABLE IF NOT EXISTS public.crop_lifecycle_templates (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  crop_name TEXT NOT NULL,
+  scientific_name TEXT,
+  variety TEXT,
+  growth_stage TEXT NOT NULL,
+  stage_order INT NOT NULL,
+  start_day INT NOT NULL,
+  end_day INT NOT NULL,
+  expected_development TEXT NOT NULL,
+  monitoring_instructions TEXT NOT NULL,
+  recommended_activities JSONB NOT NULL DEFAULT '[]'::jsonb,
+  source_reference TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_crop_lifecycle_crop_name ON public.crop_lifecycle_templates(LOWER(crop_name));
+
+-- Seed verified Coriander (Coriandrum sativum) leafy crop lifecycle (ICAR / TNAU Agritech Portal)
+INSERT INTO public.crop_lifecycle_templates (
+  crop_name, scientific_name, variety, growth_stage, stage_order, start_day, end_day,
+  expected_development, monitoring_instructions, recommended_activities, source_reference
+)
+SELECT * FROM (VALUES
+  (
+    'Coriander', 'Coriandrum sativum', 'Leafy / General', 'Germination', 1, 1, 7,
+    'Seeds imbibe moisture and radicle emerges; initial sprout emergence begins toward day 7.',
+    'Check topsoil moisture daily; avoid waterlogging or crusting over seeds.',
+    '["Light misting or gentle watering to keep top 2 cm moist", "Ensure partial shade if temperatures exceed 32°C", "Check for soil crusting after watering"]'::jsonb,
+    'ICAR / TNAU Agritech Portal — Coriander Cultivation Guide'
+  ),
+  (
+    'Coriander', 'Coriandrum sativum', 'Leafy / General', 'Seedling Establishment', 2, 8, 15,
+    'Cotyledons fully open and first true serrated leaves appear; root system anchors.',
+    'Inspect seedling density and check for damping-off or early weed competition.',
+    '["Thin overcrowded seedlings to 4-5 cm spacing", "Remove emerging weeds gently by hand", "Water every 1-2 days based on topsoil dryness"]'::jsonb,
+    'ICAR / TNAU Agritech Portal — Coriander Cultivation Guide'
+  ),
+  (
+    'Coriander', 'Coriandrum sativum', 'Leafy / General', 'Vegetative Growth', 3, 16, 25,
+    'Rapid stem elongation and compound leaf branching; plants gain height and aroma.',
+    'Monitor leaf color (pale leaves may indicate low nitrogen) and ensure 4-6 hours of sunlight.',
+    '["Apply light organic compost or vermicompost top-dressing", "Maintain consistent moisture without soggy roots", "Check undersides of leaves for aphids"]'::jsonb,
+    'ICAR / TNAU Agritech Portal — Coriander Cultivation Guide'
+  ),
+  (
+    'Coriander', 'Coriandrum sativum', 'Leafy / General', 'Canopy & Leaf Development', 4, 26, 35,
+    'Dense foliage canopy forms with tender aromatic stems and broad basal leaves.',
+    'Watch for powdery mildew in humid weather and avoid overhead watering late in the evening.',
+    '["Water at the base of plants in the morning", "Prune any yellowed or damaged lower leaves", "Ensure good air circulation around container"]'::jsonb,
+    'ICAR / TNAU Agritech Portal — Coriander Cultivation Guide'
+  ),
+  (
+    'Coriander', 'Coriandrum sativum', 'Leafy / General', 'Harvest Readiness', 5, 36, 45,
+    'Plants reach 15-20 cm height with full aromatic foliage; ready for first leaf harvest.',
+    'Check stem tenderness before bolting (flowering); harvest before flower stalks appear.',
+    '["Harvest outer leaves or cut 3-4 cm above soil for regrowth", "Water lightly after harvesting to support second flush", "Store harvested leaves in cool shade"]'::jsonb,
+    'ICAR / TNAU Agritech Portal — Coriander Cultivation Guide'
+  )
+) AS v(crop_name, scientific_name, variety, growth_stage, stage_order, start_day, end_day, expected_development, monitoring_instructions, recommended_activities, source_reference)
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.crop_lifecycle_templates WHERE LOWER(crop_name) = 'coriander'
+);
+
+
+-- ==========================================
+-- Crop Lifecycle Templates (Verified Agronomic Data)
+-- ==========================================
+CREATE TABLE IF NOT EXISTS public.crop_lifecycle_templates (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  crop_name TEXT NOT NULL,
+  scientific_name TEXT,
+  variety TEXT,
+  growth_stage TEXT NOT NULL,
+  stage_order INT NOT NULL,
+  start_day INT NOT NULL,
+  end_day INT NOT NULL,
+  expected_development TEXT NOT NULL,
+  monitoring_instructions TEXT NOT NULL,
+  recommended_activities JSONB NOT NULL DEFAULT '[]'::jsonb,
+  source_reference TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_crop_lifecycle_crop_name ON public.crop_lifecycle_templates(LOWER(crop_name));
+
+-- Seed verified Coriander (Coriandrum sativum) leafy crop lifecycle (ICAR / TNAU Agritech Portal)
+INSERT INTO public.crop_lifecycle_templates (
+  crop_name, scientific_name, variety, growth_stage, stage_order, start_day, end_day,
+  expected_development, monitoring_instructions, recommended_activities, source_reference
+)
+SELECT * FROM (VALUES
+  (
+    'Coriander', 'Coriandrum sativum', 'Leafy / General', 'Germination', 1, 1, 7,
+    'Seeds imbibe moisture and radicle emerges; initial sprout emergence begins toward day 7.',
+    'Check topsoil moisture daily; avoid waterlogging or crusting over seeds.',
+    '["Light misting or gentle watering to keep top 2 cm moist", "Ensure partial shade if temperatures exceed 32°C", "Check for soil crusting after watering"]'::jsonb,
+    'ICAR / TNAU Agritech Portal — Coriander Cultivation Guide'
+  ),
+  (
+    'Coriander', 'Coriandrum sativum', 'Leafy / General', 'Seedling Establishment', 2, 8, 15,
+    'Cotyledons fully open and first true serrated leaves appear; root system anchors.',
+    'Inspect seedling density and check for damping-off or early weed competition.',
+    '["Thin overcrowded seedlings to 4-5 cm spacing", "Remove emerging weeds gently by hand", "Water every 1-2 days based on topsoil dryness"]'::jsonb,
+    'ICAR / TNAU Agritech Portal — Coriander Cultivation Guide'
+  ),
+  (
+    'Coriander', 'Coriandrum sativum', 'Leafy / General', 'Vegetative Growth', 3, 16, 25,
+    'Rapid stem elongation and compound leaf branching; plants gain height and aroma.',
+    'Monitor leaf color (pale leaves may indicate low nitrogen) and ensure 4-6 hours of sunlight.',
+    '["Apply light organic compost or vermicompost top-dressing", "Maintain consistent moisture without soggy roots", "Check undersides of leaves for aphids"]'::jsonb,
+    'ICAR / TNAU Agritech Portal — Coriander Cultivation Guide'
+  ),
+  (
+    'Coriander', 'Coriandrum sativum', 'Leafy / General', 'Canopy & Leaf Development', 4, 26, 35,
+    'Dense foliage canopy forms with tender aromatic stems and broad basal leaves.',
+    'Watch for powdery mildew in humid weather and avoid overhead watering late in the evening.',
+    '["Water at the base of plants in the morning", "Prune any yellowed or damaged lower leaves", "Ensure good air circulation around container"]'::jsonb,
+    'ICAR / TNAU Agritech Portal — Coriander Cultivation Guide'
+  ),
+  (
+    'Coriander', 'Coriandrum sativum', 'Leafy / General', 'Harvest Readiness', 5, 36, 45,
+    'Plants reach 15-20 cm height with full aromatic foliage; ready for first leaf harvest.',
+    'Check stem tenderness before bolting (flowering); harvest before flower stalks appear.',
+    '["Harvest outer leaves or cut 3-4 cm above soil for regrowth", "Water lightly after harvesting to support second flush", "Store harvested leaves in cool shade"]'::jsonb,
+    'ICAR / TNAU Agritech Portal — Coriander Cultivation Guide'
+  )
+) AS v(crop_name, scientific_name, variety, growth_stage, stage_order, start_day, end_day, expected_development, monitoring_instructions, recommended_activities, source_reference)
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.crop_lifecycle_templates WHERE LOWER(crop_name) = 'coriander'
+);

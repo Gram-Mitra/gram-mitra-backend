@@ -1,6 +1,7 @@
 const { sendSuccess, sendError } = require('../utils/response');
 const plantSearchService = require('../services/plant_search.service');
 const plantService = require('../services/plant.service');
+const plantLifecycleService = require('../services/plant_lifecycle.service');
 
 /**
  * GET /api/v1/plants/search?q={searchTerm}
@@ -54,9 +55,43 @@ const getPlantById = async (req, res, next) => {
   }
 };
 
+/**
+ * GET /api/v1/plants/:id/lifecycle
+ */
+const getPlantLifecycle = async (req, res, next) => {
+  try {
+    const plant = await plantService.getPlantById(req.user.id, req.token, req.params.id);
+    if (!plant) {
+      return sendError(res, 'Registered plant not found', 404);
+    }
+    const lifecycle = await plantLifecycleService.getPlantLifecycle(plant);
+    return sendSuccess(res, lifecycle, 'Plant lifecycle fetched successfully', 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /api/v1/plants/:id/calendar
+ */
+const getPlantCalendar = async (req, res, next) => {
+  try {
+    const plant = await plantService.getPlantById(req.user.id, req.token, req.params.id);
+    if (!plant) {
+      return sendError(res, 'Registered plant not found', 404);
+    }
+    const calendar = await plantLifecycleService.getPlantCalendar(plant);
+    return sendSuccess(res, calendar, 'Plant calendar generated successfully', 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   searchPlants,
   registerPlant,
   getFarmerPlants,
   getPlantById,
+  getPlantLifecycle,
+  getPlantCalendar,
 };
