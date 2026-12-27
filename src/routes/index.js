@@ -9,6 +9,7 @@ const voiceRoutes = require('./voice.routes');
 const schemeRoutes = require('./scheme.routes');
 const marketplaceRoutes = require('./marketplace.routes');
 const ngoRoutes = require('./ngo.routes');
+const plantRoutes = require('./plant.routes');
 
 const router = express.Router();
 
@@ -27,5 +28,6 @@ router.use('/schemes', schemeRoutes);
 router.use('/marketplace', marketplaceRoutes);
 router.use('/ngos', ngoRoutes);
 router.use('/ngo', ngoRoutes);
+router.use('/plants', plantRoutes);
 
 module.exports = router;
