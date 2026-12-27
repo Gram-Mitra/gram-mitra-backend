@@ -236,3 +236,50 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN
   CREATE TRIGGER trg_myths_updated_at BEFORE UPDATE ON myths FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+
+-- ==========================================
+-- Farmer Crops / Dynamic Plant Registration
+-- ==========================================
+CREATE TABLE IF NOT EXISTS public.farmer_crops (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  crop_name TEXT NOT NULL,
+  scientific_name TEXT NOT NULL,
+  botanical_source TEXT NOT NULL DEFAULT 'trefle',
+  botanical_external_id TEXT,
+  variety TEXT,
+  sowing_date DATE,
+  growing_method TEXT CHECK (growing_method IN ('Pot', 'Grow Bag', 'Container')),
+  location_type TEXT CHECK (location_type IN ('Indoor', 'Balcony', 'Outdoor')),
+  sunlight_exposure TEXT,
+  watering_frequency TEXT,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_farmer_crops_user_id ON public.farmer_crops(user_id);
+
+ALTER TABLE public.farmer_crops ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can view their own registered plants" ON public.farmer_crops;
+CREATE POLICY "Users can view their own registered plants"
+  ON public.farmer_crops FOR SELECT
+  USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can insert their own registered plants" ON public.farmer_crops;
+CREATE POLICY "Users can insert their own registered plants"
+  ON public.farmer_crops FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can update their own registered plants" ON public.farmer_crops;
+CREATE POLICY "Users can update their own registered plants"
+  ON public.farmer_crops FOR UPDATE
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can delete their own registered plants" ON public.farmer_crops;
+CREATE POLICY "Users can delete their own registered plants"
+  ON public.farmer_crops FOR DELETE
+  USING (auth.uid() = user_id);

@@ -35,6 +35,11 @@ const config = {
       'https://datasets-server.huggingface.co/rows?dataset=Sumna%2Findian-government-schemes-2025&config=default&split=train',
     cacheTtlMs: parseInt(process.env.HF_CACHE_TTL_MS, 10) || 10 * 60 * 1000,
   },
+  trefle: {
+    token: process.env.TREFLE_API_TOKEN || '',
+    baseUrl: process.env.TREFLE_BASE_URL || 'https://trefle.io/api/v1',
+    cacheTtlMs: parseInt(process.env.TREFLE_CACHE_TTL_MS, 10) || 5 * 60 * 1000,
+  },
 };
 
 module.exports = config;

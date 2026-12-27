@@ -104,6 +104,7 @@ const TABLES = {
   ORDERS: 'orders',
   NGOS: 'ngos',
   MYTHS: 'myths',
+  FARMER_CROPS: 'farmer_crops',
 };
 
 /**
