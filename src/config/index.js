@@ -40,6 +40,10 @@ const config = {
     baseUrl: process.env.TREFLE_BASE_URL || 'https://trefle.io/api/v1',
     cacheTtlMs: parseInt(process.env.TREFLE_CACHE_TTL_MS, 10) || 5 * 60 * 1000,
   },
+  gemini: {
+    apiKey: process.env.GEMINI_API_KEY || '',
+    model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+  },
 };
 
 module.exports = config;

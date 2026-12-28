@@ -106,6 +106,8 @@ const TABLES = {
   MYTHS: 'myths',
   FARMER_CROPS: 'farmer_crops',
   CROP_LIFECYCLE_TEMPLATES: 'crop_lifecycle_templates',
+  CROP_DAILY_OBSERVATIONS: 'crop_daily_observations',
+  CROP_AI_REPORTS: 'crop_ai_reports',
 };
 
 /**

@@ -420,3 +420,74 @@ SELECT * FROM (VALUES
 WHERE NOT EXISTS (
   SELECT 1 FROM public.crop_lifecycle_templates WHERE LOWER(crop_name) = 'coriander'
 );
+
+
+-- ==========================================
+-- Crop Daily Observations (Phase 3)
+-- ==========================================
+CREATE TABLE IF NOT EXISTS public.crop_daily_observations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  plant_id UUID NOT NULL REFERENCES public.farmer_crops(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  observation_date DATE NOT NULL,
+  captured_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  image_path TEXT NOT NULL,
+  image_url TEXT,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_crop_obs_plant_date
+  ON public.crop_daily_observations(plant_id, observation_date);
+
+ALTER TABLE public.crop_daily_observations ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can view their own plant observations" ON public.crop_daily_observations;
+CREATE POLICY "Users can view their own plant observations"
+  ON public.crop_daily_observations FOR SELECT
+  USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can insert their own plant observations" ON public.crop_daily_observations;
+CREATE POLICY "Users can insert their own plant observations"
+  ON public.crop_daily_observations FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can delete their own plant observations" ON public.crop_daily_observations;
+CREATE POLICY "Users can delete their own plant observations"
+  ON public.crop_daily_observations FOR DELETE
+  USING (auth.uid() = user_id);
+
+
+-- ==========================================
+-- Crop AI Health Reports (Phase 4)
+-- ==========================================
+CREATE TABLE IF NOT EXISTS public.crop_ai_reports (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  plant_id UUID NOT NULL REFERENCES public.farmer_crops(id) ON DELETE CASCADE,
+  observation_id UUID REFERENCES public.crop_daily_observations(id) ON DELETE SET NULL,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  observed_symptoms JSONB NOT NULL DEFAULT '[]'::jsonb,
+  visible_features JSONB NOT NULL DEFAULT '{}'::jsonb,
+  possible_health_concerns JSONB NOT NULL DEFAULT '[]'::jsonb,
+  image_quality TEXT NOT NULL,
+  confidence TEXT NOT NULL,
+  limitations TEXT NOT NULL,
+  additional_photo_required BOOLEAN NOT NULL DEFAULT false,
+  model_used TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_crop_ai_reports_plant_id
+  ON public.crop_ai_reports(plant_id, created_at DESC);
+
+ALTER TABLE public.crop_ai_reports ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can view their own plant AI reports" ON public.crop_ai_reports;
+CREATE POLICY "Users can view their own plant AI reports"
+  ON public.crop_ai_reports FOR SELECT
+  USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can insert their own plant AI reports" ON public.crop_ai_reports;
+CREATE POLICY "Users can insert their own plant AI reports"
+  ON public.crop_ai_reports FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
