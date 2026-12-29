@@ -153,6 +153,42 @@ const analyzePlant = async (req, res, next) => {
   }
 };
 
+/**
+ * GET /api/v1/plants/:id/history
+ */
+const getPlantHistory = async (req, res, next) => {
+  try {
+    const history = await plantAiService.getPlantHistory({
+      userId: req.user.id,
+      token: req.token,
+      plantId: req.params.id,
+    });
+    return sendSuccess(res, history, 'Plant history fetched successfully', 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /api/v1/plants/:id/reports/:reportId
+ */
+const getPlantReportById = async (req, res, next) => {
+  try {
+    const report = await plantAiService.getPlantReportById({
+      userId: req.user.id,
+      token: req.token,
+      plantId: req.params.id,
+      reportId: req.params.reportId,
+    });
+    if (!report) {
+      return sendError(res, 'Plant AI report not found', 404);
+    }
+    return sendSuccess(res, report, 'Plant AI report fetched successfully', 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   searchPlants,
   registerPlant,
@@ -162,4 +198,6 @@ module.exports = {
   getPlantCalendar,
   createObservation,
   analyzePlant,
+  getPlantHistory,
+  getPlantReportById,
 };
