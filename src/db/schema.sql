@@ -491,3 +491,16 @@ DROP POLICY IF EXISTS "Users can insert their own plant AI reports" ON public.cr
 CREATE POLICY "Users can insert their own plant AI reports"
   ON public.crop_ai_reports FOR INSERT
   WITH CHECK (auth.uid() = user_id);
+
+
+-- ==========================================
+-- Phase 5: Lifecycle Comparison & Recommendations columns on crop_ai_reports
+-- ==========================================
+ALTER TABLE public.crop_ai_reports
+  ADD COLUMN IF NOT EXISTS expected_growth_stage TEXT,
+  ADD COLUMN IF NOT EXISTS observed_growth_stage TEXT,
+  ADD COLUMN IF NOT EXISTS lifecycle_comparison TEXT DEFAULT 'UNCERTAIN',
+  ADD COLUMN IF NOT EXISTS comparison_reason TEXT,
+  ADD COLUMN IF NOT EXISTS recommendations JSONB NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS next_monitoring_activity TEXT,
+  ADD COLUMN IF NOT EXISTS crop_age_days INT;

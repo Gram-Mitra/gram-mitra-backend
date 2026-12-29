@@ -19,6 +19,8 @@ router.get('/:id/lifecycle', requireAuth, plantController.getPlantLifecycle);
 router.get('/:id/calendar', requireAuth, plantController.getPlantCalendar);
 router.post('/:id/observations', requireAuth, upload.single('photo'), plantController.createObservation);
 router.post('/:id/analyze', requireAuth, plantController.analyzePlant);
+router.get('/:id/history', requireAuth, plantController.getPlantHistory);
+router.get('/:id/reports/:reportId', requireAuth, plantController.getPlantReportById);
 router.get('/:id', requireAuth, plantController.getPlantById);
 
 module.exports = router;

@@ -1,9 +1,11 @@
 const config = require('../config');
 const { createScopedClient, TABLES } = require('../config/supabase');
 const { BUCKET_NAME } = require('./plant_observation.service');
+const plantLifecycleService = require('./plant_lifecycle.service');
 
 const VALID_IMAGE_QUALITIES = ['good', 'fair', 'poor', 'insufficient'];
 const VALID_CONFIDENCE = ['high', 'medium', 'low'];
+const VALID_COMPARISONS = ['ON_TRACK', 'BEHIND_EXPECTED', 'AHEAD_OF_EXPECTED', 'UNCERTAIN'];
 
 const validateAiReport = (raw) => {
   if (!raw || typeof raw !== 'object') {
@@ -37,6 +39,27 @@ const validateAiReport = (raw) => {
     imageQuality === 'poor' ||
     imageQuality === 'insufficient';
 
+  let lifecycleComparison = VALID_COMPARISONS.includes(String(raw.lifecycle_comparison).toUpperCase())
+    ? String(raw.lifecycle_comparison).toUpperCase()
+    : 'UNCERTAIN';
+
+  if (additionalPhotoRequired) {
+    lifecycleComparison = 'UNCERTAIN';
+  }
+
+  const recommendations = Array.isArray(raw.recommendations)
+    ? raw.recommendations
+        .filter((r) => r && typeof r === 'object')
+        .map((r) => ({
+          action: String(r.action || '').trim(),
+          reason: String(r.reason || '').trim(),
+          priority: String(r.priority || 'medium').toLowerCase(),
+          when_to_perform: String(r.when_to_perform || 'Today').trim(),
+          what_to_observe_next: String(r.what_to_observe_next || '').trim(),
+        }))
+        .filter((r) => r.action.length > 0)
+    : [];
+
   return {
     observed_symptoms: observedSymptoms,
     visible_features: visibleFeatures,
@@ -47,6 +70,20 @@ const validateAiReport = (raw) => {
     confidence,
     limitations,
     additional_photo_required: additionalPhotoRequired,
+    observed_growth_stage:
+      typeof raw.observed_growth_stage === 'string' && raw.observed_growth_stage.trim().length > 0
+        ? raw.observed_growth_stage.trim()
+        : 'Uncertain',
+    lifecycle_comparison: lifecycleComparison,
+    comparison_reason:
+      typeof raw.comparison_reason === 'string' && raw.comparison_reason.trim().length > 0
+        ? raw.comparison_reason.trim()
+        : 'Comparison is uncertain due to visual limitations.',
+    recommendations,
+    next_monitoring_activity:
+      typeof raw.next_monitoring_activity === 'string' && raw.next_monitoring_activity.trim().length > 0
+        ? raw.next_monitoring_activity.trim()
+        : 'Capture a clear follow-up photograph in 2-3 days.',
   };
 };
 
@@ -116,28 +153,42 @@ const analyzePlantObservation = async ({ userId, token, plantId, observationId }
   const base64Image = Buffer.from(arrayBuffer).toString('base64');
   const mimeType = observation.image_path.endsWith('.png') ? 'image/png' : 'image/jpeg';
 
+  // 3b. Retrieve expected lifecycle stage & previous AI reports
+  const lifecycle = await plantLifecycleService.getPlantLifecycle(plant);
+  const expectedStage = lifecycle.supported ? lifecycle.currentStage?.growth_stage : 'Not available';
+  const expectedDev = lifecycle.supported ? lifecycle.currentStage?.expected_development : 'No template';
+  const cropAgeDays = lifecycle.supported ? lifecycle.cropAgeDays : null;
+
+  const { data: prevReports } = await client
+    .from(TABLES.CROP_AI_REPORTS)
+    .select('created_at, lifecycle_comparison, observed_symptoms')
+    .eq('plant_id', plantId)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(3);
+
+  const prevSummary = Array.isArray(prevReports) && prevReports.length > 0
+    ? prevReports.map((r) => `${r.created_at}: ${r.lifecycle_comparison}`).join('; ')
+    : 'None';
+
   // 4. Call Gemini Vision API
   const model = config.gemini?.model || 'gemini-2.5-flash';
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
-  const prompt = `You are an agricultural visual observation assistant.
-Analyze this photograph of a ${plant.crop_name} (${plant.scientific_name}) plant grown in a ${plant.growing_method || 'container'} (${plant.location_type || 'outdoor'}).
-
-Inspect ONLY what is visually observable:
-1. Leaf colour
-2. Yellowing
-3. Brown or dark spots
-4. Visible holes or insect damage
-5. Wilting
-6. Visible fungal-like symptoms
-7. General plant appearance
-8. Image quality and whether the photograph is suitable for assessment
+  const prompt = `You are an agricultural visual observation and lifecycle comparison assistant.
+Analyze this photograph of a ${plant.crop_name} (${plant.scientific_name}, variety: ${plant.variety || 'General'}) plant.
+Growing context:
+- Sowing date: ${plant.sowing_date || 'Unknown'}, Crop age: ${cropAgeDays ?? 'Unknown'} days
+- Expected lifecycle stage: ${expectedStage}
+- Expected development: ${expectedDev}
+- Growing method: ${plant.growing_method || 'container'}, Location: ${plant.location_type || 'outdoor'}
+- Sunlight: ${plant.sunlight_exposure || 'Unknown'}, Watering: ${plant.watering_frequency || 'Unknown'}
+- Previous reports: ${prevSummary}
 
 STRICT RULES:
-- Do NOT invent disease names or claim a confirmed disease diagnosis.
-- Do NOT recommend chemical pesticides.
-- Clearly separate visible evidence (observed_symptoms, visible_features) from possible explanations (possible_health_concerns).
-- If the image is blurry, dark, too far, or insufficient, set image_quality to "poor" or "insufficient" and additional_photo_required to true, and request a clearer photo instead of guessing.
+- Do NOT invent lifecycle stages, disease names, or chemical pesticide/fertilizer doses.
+- Do NOT determine growth delay from leaf count alone; consider image quality and growing conditions.
+- If image quality is poor/insufficient, set lifecycle_comparison to "UNCERTAIN" and additional_photo_required to true.
 
 Return valid JSON with this exact schema:
 {
@@ -155,7 +206,20 @@ Return valid JSON with this exact schema:
   "image_quality": "good | fair | poor | insufficient",
   "confidence": "high | medium | low",
   "limitations": "string",
-  "additional_photo_required": true | false
+  "additional_photo_required": true | false,
+  "observed_growth_stage": "string",
+  "lifecycle_comparison": "ON_TRACK | BEHIND_EXPECTED | AHEAD_OF_EXPECTED | UNCERTAIN",
+  "comparison_reason": "string",
+  "recommendations": [
+    {
+      "action": "string",
+      "reason": "string",
+      "priority": "high | medium | low",
+      "when_to_perform": "string",
+      "what_to_observe_next": "string"
+    }
+  ],
+  "next_monitoring_activity": "string"
 }`;
 
   const geminiRes = await fetch(endpoint, {
@@ -205,8 +269,11 @@ Return valid JSON with this exact schema:
 
   let parsedJson;
   try {
-    parsedJson = JSON.parse(rawText);
-  } catch {
+    const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+    const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+    parsedJson = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);
+  } catch (e) {
+    console.error('[PlantAI] Failed to parse Gemini JSON:', rawText);
     const err = new Error('Gemini Vision returned invalid JSON');
     err.statusCode = 502;
     throw err;
@@ -222,6 +289,8 @@ Return valid JSON with this exact schema:
       observation_id: observation.id,
       user_id: userId,
       ...validated,
+      expected_growth_stage: expectedStage,
+      crop_age_days: cropAgeDays,
       model_used: model,
     })
     .select('*')
@@ -240,7 +309,98 @@ Return valid JSON with this exact schema:
   };
 };
 
+/**
+ * Fetch chronological plant history (observations + AI reports + crop age per date).
+ */
+const getPlantHistory = async ({ userId, token, plantId }) => {
+  const client = createScopedClient(token);
+
+  const { data: plant, error: plantErr } = await client
+    .from(TABLES.FARMER_CROPS)
+    .select('*')
+    .eq('id', plantId)
+    .eq('user_id', userId)
+    .single();
+
+  if (plantErr || !plant) {
+    const err = new Error('Plant not found or access denied');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const { data: observations } = await client
+    .from(TABLES.CROP_DAILY_OBSERVATIONS)
+    .select('*')
+    .eq('plant_id', plantId)
+    .eq('user_id', userId)
+    .order('captured_at', { ascending: true });
+
+  const { data: reports } = await client
+    .from(TABLES.CROP_AI_REPORTS)
+    .select('*')
+    .eq('plant_id', plantId)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+
+  const reportByObsId = new Map();
+  for (const r of reports || []) {
+    if (r.observation_id && !reportByObsId.has(r.observation_id)) {
+      reportByObsId.set(r.observation_id, r);
+    }
+  }
+
+  const timeline = (observations || []).map((obs) => {
+    const dateStr = String(obs.observation_date).split('T')[0];
+    const refDate = new Date(`${dateStr}T00:00:00Z`);
+    const cropAgeDays = plantLifecycleService.calculateCropAgeDays(plant.sowing_date, refDate);
+    const report = reportByObsId.get(obs.id) || null;
+
+    return {
+      observation_id: obs.id,
+      observation_date: dateStr,
+      captured_at: obs.captured_at,
+      crop_age_days: cropAgeDays,
+      image_url: obs.image_url,
+      image_path: obs.image_path,
+      notes: obs.notes,
+      ai_report: report,
+    };
+  });
+
+  return {
+    plant_id: plant.id,
+    crop_name: plant.crop_name,
+    scientific_name: plant.scientific_name,
+    sowing_date: plant.sowing_date,
+    total_observations: timeline.length,
+    timeline,
+  };
+};
+
+/**
+ * Fetch a single AI report by ID for a plant owned by the authenticated user.
+ */
+const getPlantReportById = async ({ userId, token, plantId, reportId }) => {
+  const client = createScopedClient(token);
+
+  const { data: report, error } = await client
+    .from(TABLES.CROP_AI_REPORTS)
+    .select('*')
+    .eq('id', reportId)
+    .eq('plant_id', plantId)
+    .eq('user_id', userId)
+    .single();
+
+  if (error || !report) {
+    return null;
+  }
+
+  return report;
+};
+
 module.exports = {
   analyzePlantObservation,
   validateAiReport,
+  getPlantHistory,
+  getPlantReportById,
 };
