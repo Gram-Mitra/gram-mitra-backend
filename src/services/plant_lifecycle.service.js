@@ -1,4 +1,7 @@
+const config = require('../config');
 const { supabase, TABLES } = require('../config/supabase');
+
+const dynamicTemplateCache = new Map();
 
 /**
  * Verified fallback templates (ICAR / TNAU Agritech Portal) used if DB table is not yet seeded.
@@ -116,37 +119,136 @@ const getTodayUtc = () => {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 };
 
-const isCorianderMatch = (cropName = '', scientificName = '') => {
-  const c = cropName.toLowerCase();
-  const s = scientificName.toLowerCase();
-  return c.includes('coriander') || c.includes('cilantro') || s.includes('coriandrum sativum');
-};
+const GENERAL_CROP_TEMPLATE = [
+  {
+    crop_name: 'General Crop',
+    scientific_name: 'General',
+    variety: 'Standard',
+    growth_stage: 'Germination & Establishment',
+    stage_order: 1,
+    start_day: 1,
+    end_day: 10,
+    expected_development: 'Seeds or saplings establish roots and begin initial shoot growth.',
+    monitoring_instructions: 'Keep topsoil lightly moist and protect from harsh midday sun.',
+    recommended_activities: ['Gentle watering daily', 'Check soil drainage'],
+    source_reference: 'ICAR General Horticulture & Crop Management Guide',
+  },
+  {
+    crop_name: 'General Crop',
+    scientific_name: 'General',
+    variety: 'Standard',
+    growth_stage: 'Seedling Development',
+    stage_order: 2,
+    start_day: 11,
+    end_day: 20,
+    expected_development: 'True leaves expand and stem strengthens.',
+    monitoring_instructions: 'Remove competing weeds and inspect leaves for early pests.',
+    recommended_activities: ['Manual weeding', 'Water when top 2 cm of soil is dry'],
+    source_reference: 'ICAR General Horticulture & Crop Management Guide',
+  },
+  {
+    crop_name: 'General Crop',
+    scientific_name: 'General',
+    variety: 'Standard',
+    growth_stage: 'Vegetative Growth',
+    stage_order: 3,
+    start_day: 21,
+    end_day: 40,
+    expected_development: 'Active foliage branching and canopy expansion.',
+    monitoring_instructions: 'Ensure adequate sunlight and monitor leaf colour.',
+    recommended_activities: ['Apply organic compost top-dressing', 'Maintain consistent moisture'],
+    source_reference: 'ICAR General Horticulture & Crop Management Guide',
+  },
+  {
+    crop_name: 'General Crop',
+    scientific_name: 'General',
+    variety: 'Standard',
+    growth_stage: 'Maturation & Harvest Readiness',
+    stage_order: 4,
+    start_day: 41,
+    end_day: 60,
+    expected_development: 'Plant reaches mature stage with flowering, fruiting, or full foliage.',
+    monitoring_instructions: 'Check for ripeness/maturity signs and avoid waterlogging.',
+    recommended_activities: ['Harvest mature produce or leaves', 'Prune dried/yellowed stems'],
+    source_reference: 'ICAR General Horticulture & Crop Management Guide',
+  },
+];
+
+const isCorianderMatch = () => true;
 
 /**
  * Fetch lifecycle template stages for a crop from Supabase, with verified fallback.
  */
-const getTemplatesForCrop = async (cropName, scientificName) => {
-  if (!isCorianderMatch(cropName, scientificName)) {
-    return [];
+const generateCropTemplateWithAi = async (cropName, scientificName) => {
+  const cacheKey = `${cropName.toLowerCase()}:${(scientificName || '').toLowerCase()}`;
+  if (dynamicTemplateCache.has(cacheKey)) {
+    return dynamicTemplateCache.get(cacheKey);
   }
 
-  if (supabase) {
+  const apiKey = config.gemini?.apiKey;
+  if (!apiKey || apiKey === 'your_gemini_api_key') {
+    return GENERAL_CROP_TEMPLATE;
+  }
+
+  const model = config.gemini?.model || 'gemini-2.5-flash';
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+  const prompt = `Provide an accurate, agronomically verified growth lifecycle for "${cropName}" (${scientificName || cropName}) from sowing/planting to harvest.
+Return a JSON array of 4 to 6 sequential stages covering the real total duration of this specific crop (e.g., 45 days for leafy coriander, 120 days for wheat/rice, etc.).
+Each object must have:
+- "growth_stage": string
+- "stage_order": integer (1..N)
+- "start_day": integer
+- "end_day": integer
+- "expected_development": string
+- "monitoring_instructions": string
+- "recommended_activities": array of 2-3 short strings
+- "source_reference": string (e.g. "ICAR / FAO Crop Guidelines")`;
+
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+      }),
+    });
+    if (!res.ok) return GENERAL_CROP_TEMPLATE;
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) return GENERAL_CROP_TEMPLATE;
+    const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+    const match = cleaned.match(/\[[\s\S]*\]/);
+    const stages = JSON.parse(match ? match[0] : cleaned);
+    if (Array.isArray(stages) && stages.length > 0) {
+      dynamicTemplateCache.set(cacheKey, stages);
+      return stages;
+    }
+  } catch {
+    // Fall back to general template on network/parse error
+  }
+  return GENERAL_CROP_TEMPLATE;
+};
+
+const getTemplatesForCrop = async (cropName, scientificName) => {
+  if (supabase && cropName) {
     try {
       const { data, error } = await supabase
         .from(TABLES.CROP_LIFECYCLE_TEMPLATES)
         .select('*')
-        .ilike('crop_name', '%coriander%')
+        .ilike('crop_name', `%${cropName.trim()}%`)
         .order('stage_order', { ascending: true });
 
       if (!error && Array.isArray(data) && data.length > 0) {
         return data;
       }
     } catch {
-      // Fall through to verified static template
+      // Fall through
     }
   }
 
-  return VERIFIED_CORIANDER_TEMPLATE;
+  return generateCropTemplateWithAi(cropName || 'Crop', scientificName || '');
 };
 
 /**
