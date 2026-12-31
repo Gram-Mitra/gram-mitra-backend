@@ -22,5 +22,6 @@ router.post('/:id/analyze', requireAuth, plantController.analyzePlant);
 router.get('/:id/history', requireAuth, plantController.getPlantHistory);
 router.get('/:id/reports/:reportId', requireAuth, plantController.getPlantReportById);
 router.get('/:id', requireAuth, plantController.getPlantById);
+router.delete('/:id', requireAuth, plantController.deletePlant);
 
 module.exports = router;
