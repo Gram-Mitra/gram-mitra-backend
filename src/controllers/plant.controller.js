@@ -189,11 +189,27 @@ const getPlantReportById = async (req, res, next) => {
   }
 };
 
+/**
+ * DELETE /api/v1/plants/:id
+ */
+const deletePlant = async (req, res, next) => {
+  try {
+    const deleted = await plantService.deletePlant(req.user.id, req.token, req.params.id);
+    if (!deleted) {
+      return sendError(res, 'Registered plant not found', 404);
+    }
+    return sendSuccess(res, { id: req.params.id }, 'Plant removed successfully', 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   searchPlants,
   registerPlant,
   getFarmerPlants,
   getPlantById,
+  deletePlant,
   getPlantLifecycle,
   getPlantCalendar,
   createObservation,

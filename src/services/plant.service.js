@@ -133,8 +133,32 @@ const getPlantById = async (userId, token, plantId) => {
   };
 };
 
+/**
+ * Delete a registered plant owned by the authenticated farmer.
+ */
+const deletePlant = async (userId, token, plantId) => {
+  const client = createScopedClient(token);
+  const { data, error } = await client
+    .from(TABLES.FARMER_CROPS)
+    .delete()
+    .eq('id', plantId)
+    .eq('user_id', userId)
+    .select('id')
+    .single();
+
+  if (error) {
+    if (error.code === 'PGRST116') return false;
+    const err = new Error(`Failed to remove plant: ${error.message}`);
+    err.statusCode = 500;
+    throw err;
+  }
+
+  return Boolean(data);
+};
+
 module.exports = {
   registerPlant,
   getFarmerPlants,
   getPlantById,
+  deletePlant,
 };
